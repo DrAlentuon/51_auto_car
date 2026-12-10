@@ -248,35 +248,46 @@ void track_selftest(void)
 {
     u8 i;
 
-    /* ---- 1. LED 闪 3 次 ----
-     * 这里用阻塞延时，故意不调 track_led()，否则闪烁会被探头状态覆盖掉 */
-    for (i = 0; i < 3; i++)
+    /* ---- 0. 四灯一起短闪 2 次 ----
+     * 这个图案只在上电/复位时出现一次。
+     * 如果你看到它一直在重复 -> 板子在反复复位（多半是电机启动把 5V 拉塌了）。
+     * 如果灯是各自乱闪、没有节奏 -> 探头输入在飘（模块没供电 / 没接 / 排线没拔干净）。
+     * 这两件事的处理方式完全不同，先分清。 */
+    for (i = 0; i < 2; i++)
     {
         LED_1 = 1;
         LED_2 = 1;
         LED_3 = 1;
         LED_4 = 1;
-        delay_ms(120);
+        delay_ms(80);
 
         LED_1 = 0;
         LED_2 = 0;
         LED_3 = 0;
         LED_4 = 0;
-        delay_ms(120);
+        delay_ms(80);
     }
 
-    /* ---- 2. 四轮正转 ----
-     * ★ 这里车会真的动，第一次上电请把车垫起来 */
+    /* ---- 1. 逐轮测试：一次只转一个轮子 ----
+     * 单轮启动电流比四轮同时启动小得多，不会把电源拉塌。
+     * 而且能直接指出是"哪个轮子 / 哪一路线"不转。
+     * 顺序：0=左前 1=左后 2=右前 3=右后 */
+    for (i = 0; i < 4; i++)
+    {
+        car_test_motor(i, (s8)TRACK_TEST_SPEED, 250);
+        track_led();
+    }
+
+    /* ---- 2. 四轮同时正转 / 反转 ----
+     * 这一步才真正考验电源和机械：如果逐轮都能转、这里转不动，
+     * 那就是供电扛不住 4 个电机同时启动（或者地面阻力太大）。 */
+    car_hard_stop();
     car_forward(TRACK_TEST_SPEED);
-    track_wait(300);
+    track_wait(500);
+    car_backward(TRACK_TEST_SPEED);
+    track_wait(400);
     car_hard_stop();
     track_wait(150);
-
-    /* ---- 3. 四轮反转 ---- */
-    car_backward(TRACK_TEST_SPEED);
-    track_wait(300);
-    car_hard_stop();
-    track_wait(200);
 }
 
 #else

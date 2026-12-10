@@ -1,0 +1,9 @@
+Objects/
+Listings/
+*.uvgui.*
+*.hex
+*.obj
+*.lst
+*.m51
+*.lnp
+*.build_log.htm
