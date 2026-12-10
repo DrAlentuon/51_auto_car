@@ -1,48 +1,52 @@
+/* ============================================================
+ *  四路红外循迹小车 —— 上电 2 秒后自动开始跑
+ *
+ *  只启用了循迹必需的模块：
+ *      pwm / motor / timer0 / car / track
+ *  其它全部不初始化、不参与：
+ *      蓝牙串口、按键、点阵屏、蜂鸣器、演示程序、P3.2/P3.3 防摔传感器
+ *
+ *  ★ 没有停止手段：要停就拔电（或用下载器复位）。
+ *    - P3.2/P3.3 的防摔逻辑没启用：那两个脚现在大概率悬空，
+ *      悬空会随机触发 car_hard_stop，反而把正常行驶打断。
+ *    - 唯一的自动停止是"丢线找 1.5 秒还找不到" -> car_hard_stop()，
+ *      防止车冲出去乱跑。不想要它就把 track.h 里的 TRACK_LOST_MS 调大。
+ *
+ *  接线见 循迹映射设计.md 第 0 节：
+ *      P2.0 右 / P2.1 前右 / P2.2 前左 / P2.3 左
+ *  极性：压黑线 = 读回 1（LED 亮 = 白色）
+ *
+ *  硬件：普中-7 / AT89C52，11.0592MHz
+ * ============================================================ */
+
 #include "common.h"
 #include "config.h"
 #include "pwm.h"
 #include "motor.h"
 #include "timer.h"
-#include "uart.h"
-#include "bt.h"
+#include "delay.h"
 #include "car.h"
-#include "key.h"
-#include "demo.h"
-#include "sensor.h"
-#include "matrix.h"
-#include "buzzer.h"
+#include "track.h"
+
+/* 上电后等多久开始动（留时间把车放到赛道上、松手） */
+#define START_DELAY_MS   2000
 
 void main(void)
 {
     pwm_init();
     motor_init();
+    timer0_init();          /* 必须：car_update 和 delay_ms 都靠它的毫秒计数 */
 
-    timer0_init();
-    uart_init();
-    car_init();
-    key_init();
-    sensor_init();
-    bt_init();
-    matrix_init();          /* 点阵屏初始化 */
-    buzzer_init();          /* 蜂鸣器（P2.5） */
+    car_init();             /* 四轮目标速度清零，电机刹车停住 */
+    track_init();
 
-    EA = 1;
+    EA = 1;                 /* timer0 中断开始跑 */
 
-    uart_puts("\r\n[car] ready\r\n");
+    delay_ms(START_DELAY_MS);
 
-#if BUZZER_TEST
-    buzzer_boottest();      /* 上电先放一遍曲子 + 4 个测试音 */
-#endif
-
-#if DEMO_MODE
-    demo_run();
-#else
     while (1)
     {
-        key_poll();       /* 只有 K6：按一下进入自动演示 */
-        bt_poll();        /* 蓝牙/串口命令 */
-        sensor_check();   /* 桌边/障碍物触发时立即停车 */
-        car_update();
+        track_update();     /* 循迹：读 P2.0~P2.3，算出该走什么动作 */
+        car_update();       /* 速率斜坡 + 软件 PWM 输出，10ms 一拍 */
     }
-#endif
 }

@@ -1,0 +1,7 @@
+# Keil 编译产物：每次 Build 都会重新生成，不入库
+Objects/
+Listings/
+*.build_log.htm
+
+# uVision 的本地界面状态（每个用户名一份，属于个人环境）
+*.uvgui.*

@@ -430,6 +430,10 @@
               <FileName>sensor.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\sensor.c</FilePath>
+            </File>            <File>
+              <FileName>track.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\track.c</FilePath>
             </File>
             <File>
               <FileName>matrix.c</FileName>
