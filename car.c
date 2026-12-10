@@ -208,34 +208,3 @@ void car_test_motor(u8 id, s8 speed, u16 ms)
     motor_set(id, 0);
     delay_ms(200);
 }
-/* 前进 + 差速转向。四轮全部参与驱动，速度稳定，不会再出现
- * "两轮驱动 + 两轮被 STOP_BRAKE 短路拖住地面" 的情况。
- *   turn > 0 -> 右转（左轮快、右轮慢）
- *   turn < 0 -> 左转
- */
-void car_arc(u8 speed, s8 turn)
-{
-    s8  s;
-    s8  l;
-    s8  r;
-    s16 lv;
-    s16 rv;
-
-    s = clamp_speed(speed);
-
-    lv = (s16)s + (s16)turn;
-    rv = (s16)s - (s16)turn;
-
-    /* car_set_wheels() 不做限幅，必须自己钳住，否则 s8 溢出会反向 */
-    if (lv >  100) lv =  100;
-    if (lv < -100) lv = -100;
-    if (rv >  100) rv =  100;
-    if (rv < -100) rv = -100;
-
-    l = (s8)lv;
-    r = (s8)rv;
-
-    car_set_wheels(l, r, l, r);
-    matrix_set_motion(MOV_FWD);
-    buzzer_play(SONG_STOP);
-}
