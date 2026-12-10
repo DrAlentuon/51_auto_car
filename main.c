@@ -1,10 +1,13 @@
 /* ============================================================
- *  四路红外循迹小车 —— 上电 2 秒后自动开始跑
+ *  四路红外循迹小车 —— 上电等 START_DELAY_MS 后自动开始跑
  *
  *  只启用了循迹必需的模块：
  *      pwm / motor / timer0 / car / track
  *  其它全部不初始化、不参与：
  *      蓝牙串口、按键、点阵屏、蜂鸣器、演示程序、P3.2/P3.3 防摔传感器
+ *
+ *  P0.0~P0.3 的四颗指示灯保留：实时镜像 P2.0~P2.3 的探头状态，
+ *  灯亮 = 白色 = 不在黑线上，灯灭 = 压在黑线上。
  *
  *  ★ 没有停止手段：要停就拔电（或用下载器复位）。
  *    - P3.2/P3.3 的防摔逻辑没启用：那两个脚现在大概率悬空，
@@ -24,28 +27,38 @@
 #include "pwm.h"
 #include "motor.h"
 #include "timer.h"
-#include "delay.h"
 #include "car.h"
 #include "track.h"
 
 /* 上电后等多久开始动（留时间把车放到赛道上、松手） */
-#define START_DELAY_MS   2000
+#define START_DELAY_MS   1000
 
 void main(void)
 {
+    u16 t0;
+
     pwm_init();
     motor_init();
-    timer0_init();          /* 必须：car_update 和 delay_ms 都靠它的毫秒计数 */
+    timer0_init();          /* 必须：car_update / track_update 的节拍靠它的毫秒计数 */
 
     car_init();             /* 四轮目标速度清零，电机刹车停住 */
     track_init();
 
     EA = 1;                 /* timer0 中断开始跑 */
 
-    delay_ms(START_DELAY_MS);
+    /* 先等一会儿再动：留时间把车放到赛道上、松手。
+     * 不是死等——四颗 LED 已经在实时显示探头状态，
+     * 可以边等边确认是不是压在线上了。
+     * 时长由上面的 START_DELAY_MS 决定（当前 1000ms）。 */
+    t0 = timer_millis();
+    while ((u16)(timer_millis() - t0) < START_DELAY_MS)
+    {
+        track_led();
+    }
 
     while (1)
     {
+        track_led();        /* P0.0~P0.3：灯亮 = 白色 = 不在线上 */
         track_update();     /* 循迹：读 P2.0~P2.3，算出该走什么动作 */
         car_update();       /* 速率斜坡 + 软件 PWM 输出，10ms 一拍 */
     }

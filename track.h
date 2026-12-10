@@ -2,6 +2,14 @@
 #define __TRACK_H__
 
 #include "common.h"
+#include "config.h"
+
+/* 点阵屏如果被配置成"用 P0/P2 送行/列"，就会把 P2 的传感器输入和
+ * P0 的 LED 显示一起踩掉。当前接法（行列全走 595）必须保持
+ * MATRIX_ALL_595 = 1，否则这里直接编译报错，免得跑起来读数全是乱的。 */
+#if !MATRIX_ALL_595
+#error "P0.0~P0.3 用于 LED 显示、P2.0~P2.3 用于循迹输入，要求 config.h 里 MATRIX_ALL_595 = 1"
+#endif
 
 /* ============================================================
  * 四路红外循迹
@@ -40,10 +48,17 @@
 
 #define TRACK_MUTE_BUZZER 1      /* 1 = 循迹时静音，不播提示音 */
 
+#define TRACK_LED_SHOW    1      /* 1 = P0.0~P0.3 实时镜像四路状态 */
+#define TRACK_LED_INVERT  0      /* 0 = 原样转发（灯亮 = 白色 = 不在线上） */
+
 #define ON_LINE(x)        ((u8)((x) == LINE_LEVEL))
 
 void track_init(void);
 void track_update(void);         /* 每 10ms 调用一次（内部自节拍，多调无害） */
 u8   track_raw(void);            /* 调试：P2 低四位原始值 */
+
+/* 把 P2.0~P2.3 的状态原样镜像到 P0.0~P0.3 的指示灯。
+ * 放在主循环里每圈都调，响应最快；不参与控制，纯显示。 */
+void track_led(void);
 
 #endif

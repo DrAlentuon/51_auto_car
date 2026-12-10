@@ -6,6 +6,18 @@
 /* 四路全白（没有任何探头压线） */
 #define TRACK_NONE   0x7F
 
+/* ---- 输入：四路探头 ---------------------------------------- */
+sbit TRACE_1 = P2^0;        /* 右   */
+sbit TRACE_2 = P2^1;        /* 前右 */
+sbit TRACE_3 = P2^2;        /* 前左 */
+sbit TRACE_4 = P2^3;        /* 左   */
+
+/* ---- 输出：P0.0~P0.3 的四颗指示灯 -------------------------- */
+sbit LED_1   = P0^0;        /* 对应右   */
+sbit LED_2   = P0^1;        /* 对应前右 */
+sbit LED_3   = P0^2;        /* 对应前左 */
+sbit LED_4   = P0^3;        /* 对应左   */
+
 static u16 last_tick;        /* 上次控制时刻 */
 static u8  same_sign;        /* 上次偏差符号：0=零 1=正 2=负 */
 static u16 same_sign_ms;     /* 同号已经持续了多少毫秒 */
@@ -31,6 +43,31 @@ void track_init(void)
 u8 track_raw(void)
 {
     return (u8)(P2 & 0x0F);
+}
+
+/* P0.0~P0.3 实时镜像四路探头状态
+ *
+ * 用 sbit 逐位赋值 -> 编译成 MOV C,P2.x / MOV P0.x,C 两条位操作指令，
+ * 不会整字节读改写 P0，也不碰 P0.4~P0.7。
+ *
+ * P0 内部无上拉，做输出是开漏，LED 必须灌电流接法（引脚低 = 亮），
+ * 所以原样转发时：灯亮 = 探头输出低 = 白色 = 不在黑线上。
+ */
+void track_led(void)
+{
+#if TRACK_LED_SHOW
+#if TRACK_LED_INVERT
+    LED_1 = !TRACE_1;
+    LED_2 = !TRACE_2;
+    LED_3 = !TRACE_3;
+    LED_4 = !TRACE_4;
+#else
+    LED_1 = TRACE_1;
+    LED_2 = TRACE_2;
+    LED_3 = TRACE_3;
+    LED_4 = TRACE_4;
+#endif
+#endif
 }
 
 /* 加权偏差：-4 ~ +4；四路全白返回 TRACK_NONE
