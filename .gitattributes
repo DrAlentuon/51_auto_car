@@ -1,0 +1,34 @@
+# ============================================================
+# Keil C51 / 普中-7 工程的 Git 行尾规则
+#
+# 背景：仓库里原来的 blob 行尾参差不齐（有的 LF、有的 CRLF、有的
+# 甚至同一文件里混着），core.autocrlf=true 又会在检出时转成 CRLF，
+# 结果打开编辑器随手保存一下，整个文件就"全红"——diff 里看不出
+# 任何真实改动，纯噪音。
+#
+# 规则：源码与工程文件统一 text + eol=crlf（Keil 在中文 Windows
+# 下就是按 CRLF 保存的），生成物一律 binary，git 不碰。
+# ============================================================
+
+* text=auto
+
+# ---- 源码 / 工程文件：仓库内 LF，检出时 CRLF ----
+*.c        text eol=crlf
+*.h        text eol=crlf
+*.A51      text eol=crlf
+*.a51      text eol=crlf
+*.uvproj   text eol=crlf
+*.uvopt    text eol=crlf
+*.md       text eol=crlf
+*.txt      text eol=crlf
+
+# ---- 生成物 / 二进制：不做行尾转换 ----
+*.hex      binary
+*.lib      binary
+*.obj      binary
+*.OBJ      binary
+*.lst      binary
+*.m51      binary
+*.LST      binary
+*.png      binary
+*.uvgui.*  binary
