@@ -31,7 +31,7 @@
 #include "track.h"
 
 /* 上电后等多久开始动（留时间把车放到赛道上、松手） */
-#define START_DELAY_MS   1000
+#define START_DELAY_MS   330
 
 void main(void)
 {
@@ -56,7 +56,7 @@ void main(void)
     /* 先等一会儿再动：留时间把车放到赛道上、松手。
      * 不是死等——四颗 LED 已经在实时显示探头状态，
      * 可以边等边确认是不是压在线上了。
-     * 时长由上面的 START_DELAY_MS 决定（当前 1000ms）。 */
+     * 时长由上面的 START_DELAY_MS 决定（当前 330ms）。 */
     t0 = timer_millis();
     while ((u16)(timer_millis() - t0) < START_DELAY_MS)
     {

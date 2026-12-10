@@ -52,7 +52,7 @@
 #define TRACK_LED_INVERT  0      /* 0 = 原样转发（灯亮 = 白色 = 不在线上） */
 
 /* 上电自检：逐轮转一下 + 四轮同时正反转。调通以后想省掉就改成 0。 */
-#define TRACK_SELFTEST    1
+#define TRACK_SELFTEST    0      /* 0 = 上电自检关掉，直接开始跑 */
 #define TRACK_TEST_SPEED  100
 
 #define ON_LINE(x)        ((u8)((x) == LINE_LEVEL))
