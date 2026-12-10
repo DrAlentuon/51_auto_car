@@ -36,11 +36,18 @@
 
 #define TRACK_TURN_SPEED  30     /* 弯道里"前进拍"的速度 ≈ V*0.6 */
 #define TRACK_SPIN_SPEED  35     /* 弯道里"转向拍"的速度 ≈ V*0.7 */
-#define TRACK_SEARCH_SPEED 20    /* 丢线后找线的转速 */
+#define TRACK_SEARCH_SPEED 30    /* 丢线后找线的转速（低于 25 可能推不动轮子） */
 
 #define TRACK_TURN_MS     150    /* 同号偏差持续多久判为弯道 */
 #define TRACK_COAST_MS    40     /* 丢线后先直行盲走的时长 */
-#define TRACK_LOST_MS     1500   /* 找这么久还没线就停车 */
+#define TRACK_SEARCH_MS   300    /* 之后单向找线多久，再改成左右扫 */
+#ifndef TRACK_LOST_MS
+#define TRACK_LOST_MS     0      /* 0 = 永不放弃，一直找线（默认）
+                                  * >0 = 找这么多毫秒还没线就停车
+                                  * 调试阶段保持 0：车一直在动，一眼就能看出 MCU
+                                  * 是活的，而不是悄悄停下像死机。 */
+#endif
+#define TRACK_SWEEP_MS    500    /* 来回扫线时每个方向转多久 */
 #define TRACK_SLICE       4      /* 时间片数：4 拍为一轮 */
 
 #define W_FAR             3      /* 最外侧探头权重（左/右） */
@@ -50,6 +57,12 @@
 
 #define TRACK_LED_SHOW    1      /* 1 = P0.0~P0.3 实时镜像四路状态 */
 #define TRACK_LED_INVERT  0      /* 0 = 原样转发（灯亮 = 白色 = 不在线上） */
+/* 上电自检：4 颗 LED 闪 3 次 -> 四轮正转 -> 四轮反转 -> 停。
+ * 一上电就能确认 MCU / LED / 电机 / L9110S / 供电 到底是哪一环断了。
+ * ★ 自检时车会真的动（约 0.6 秒），第一次上电请把车垫起来或拿离地面。
+ * 调通以后嫌慢就把 TRACK_SELFTEST 改成 0。 */
+#define TRACK_SELFTEST    1
+#define TRACK_TEST_SPEED  40     /* 自检时电机转速 */
 
 #define ON_LINE(x)        ((u8)((x) == LINE_LEVEL))
 
@@ -60,5 +73,7 @@ u8   track_raw(void);            /* 调试：P2 低四位原始值 */
 /* 把 P2.0~P2.3 的状态原样镜像到 P0.0~P0.3 的指示灯。
  * 放在主循环里每圈都调，响应最快；不参与控制，纯显示。 */
 void track_led(void);
+/* 上电自检（TRACK_SELFTEST = 1 时由 main 调用） */
+void track_selftest(void);
 
 #endif

@@ -2,6 +2,7 @@
 #include "car.h"
 #include "timer.h"
 #include "buzzer.h"
+#include "delay.h"
 
 /* 四路全白（没有任何探头压线） */
 #define TRACK_NONE   0x7F
@@ -145,17 +146,30 @@ static void track_turn(u8 left, u8 gear)
 /* 丢线：先盲走 -> 原地找线 -> 实在找不到就停 */
 static void track_lost(void)
 {
-    lost_ms += TRACK_PERIOD_MS;
+    if (lost_ms < 60000)
+    {
+        lost_ms += TRACK_PERIOD_MS;
+    }
 
+    /* 1) 先盲走一小段：可能只是过标记线的缝隙 */
     if (lost_ms <= TRACK_COAST_MS)
     {
         car_forward(TRACK_SPEED);
         return;
     }
 
-    if (lost_ms <= TRACK_LOST_MS)
+#if TRACK_LOST_MS
+    /* 2) 可选：找太久就停车（默认关掉） */
+    if (lost_ms > TRACK_LOST_MS)
     {
-        /* 沿最近一次转向的方向找（闭环赛道通常单向绕行） */
+        car_hard_stop();
+        return;
+    }
+#endif
+
+    /* 3) 先沿最近一次转向的方向找（闭环赛道通常单向绕行） */
+    if (lost_ms <= TRACK_SEARCH_MS)
+    {
         if (turn_dir)
         {
             car_spin_right(TRACK_SEARCH_SPEED);
@@ -167,7 +181,17 @@ static void track_lost(void)
         return;
     }
 
-    car_hard_stop();
+    /* 4) 还没找到 -> 左右来回扫。
+     * 千万别在这里停车：一旦停下，车看起来就像死机了，
+     * 而且分不清是"丢线"还是"程序没跑"。一直动着才看得见状态。 */
+    if (((lost_ms - TRACK_SEARCH_MS) / TRACK_SWEEP_MS) & 1)
+    {
+        car_spin_left(TRACK_SEARCH_SPEED);
+    }
+    else
+    {
+        car_spin_right(TRACK_SEARCH_SPEED);
+    }
 }
 
 void track_update(void)
@@ -262,3 +286,69 @@ end:
     buzzer_play(SONG_STOP);
 #endif
 }
+/* ------------------------------------------------------------
+ * 上电自检
+ *
+ * 目标：把"上电什么都不动"这种问题在 2 秒内定位到具体环节。
+ *   1. 四颗 LED 闪 3 次   -> MCU 在跑、P0 和 LED 通路正常
+ *   2. 四轮正转 300ms     -> 电机 / L9110S / 供电 正常
+ *   3. 四轮反转 300ms     -> 方向线没接反的话应该能看出转动方向
+ * ---------------------------------------------------------- */
+#if TRACK_SELFTEST
+
+/* 边等边刷新：必须持续调 car_update()，否则速度斜坡不走、电机一直停 */
+static void track_wait(u16 ms)
+{
+    u16 t0;
+
+    t0 = timer_millis();
+    while ((u16)(timer_millis() - t0) < ms)
+    {
+        track_led();
+        car_update();
+    }
+}
+
+void track_selftest(void)
+{
+    u8 i;
+
+    /* ---- 1. LED 闪 3 次 ----
+     * 这里用阻塞延时，故意不调 track_led()，否则闪烁会被探头状态覆盖掉 */
+    for (i = 0; i < 3; i++)
+    {
+        LED_1 = 1;
+        LED_2 = 1;
+        LED_3 = 1;
+        LED_4 = 1;
+        delay_ms(120);
+
+        LED_1 = 0;
+        LED_2 = 0;
+        LED_3 = 0;
+        LED_4 = 0;
+        delay_ms(120);
+    }
+
+    /* ---- 2. 四轮正转 ----
+     * ★ 这里车会真的动，第一次上电请把车垫起来 */
+    car_forward(TRACK_TEST_SPEED);
+    track_wait(300);
+    car_hard_stop();
+    track_wait(150);
+
+    /* ---- 3. 四轮反转 ---- */
+    car_backward(TRACK_TEST_SPEED);
+    track_wait(300);
+    car_hard_stop();
+    track_wait(200);
+}
+
+#else
+
+void track_selftest(void)
+{
+    /* 自检关掉时什么都不做 */
+}
+
+#endif
