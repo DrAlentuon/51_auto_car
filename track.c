@@ -41,8 +41,8 @@ u8 track_raw(void)
 }
 
 /* 加权偏差：-4 ~ +4；四路全白返回 TRACK_NONE
- *   error < 0 -> 线在左侧，车要往左修
- *   error > 0 -> 线在右侧
+ *   error < 0 -> 线在左侧，车要往左转
+ *   error > 0 -> 线在右侧，车要往右转
  */
 static s8 track_error(u8 raw)
 {
@@ -98,65 +98,40 @@ static void track_mute(void)
 /* ------------------------------------------------------------
  * 偏差 -> 动作
  *
- * 全部使用 demo.c 里已经实测跑通的麦轮原语，按偏差大小分三级：
+ * 赛道是闭环的，靠平移追不了弯道，所以只用两个动作：
  *
- *   |e| = 1   斜行   car_diag_fl / car_diag_fr      车头不变，斜着挪
- *   |e| = 2   平移   car_strafe_left / strafe_right 车头不变，横着挪
- *   |e| >= 3  原地转 car_spin_left / car_spin_right 左右轮反向
+ *   正中     -> 前进       car_forward
+ *   线在左边 -> 原地左转   car_turn_left   （左轮反转、右轮正转）
+ *   线在右边 -> 原地右转   car_turn_right  （右轮反转、左轮正转）
  *
- * 原地转（麦轮左右轮反向）在 demo 里就是用 car_spin_right(80) 转过
- * 360 度的，是这台车已验证可用的动作，这里原样照用。
+ * 转多少由"转多久"决定，不由速度决定：偏差一归零就立刻回到前进，
+ * 所以不需要给不同大小的偏差配不同速度。
+ *
+ * 用的是 car_turn_left / car_turn_right，不是老名字的
+ * car_spin_left / car_spin_right —— 后者的轮速模式是反的
+ * （左正右反，实际转出来是右转），之前循迹跑飞就是被这个名字带偏的。
  * ---------------------------------------------------------- */
 static void track_apply(s8 e)
 {
-    u16 ae;
-
-    ae = (u16)((e < 0) ? -e : e);
-
-    if (ae >= 3)
+    if (e == 0)
     {
-        turn_dir = (u8)(e > 0);                  /* 1 = 右 */
-
-        if (e < 0)
-        {
-            car_spin_left(TRACK_SPIN_SPEED);
-        }
-        else
-        {
-            car_spin_right(TRACK_SPIN_SPEED);
-        }
+        car_forward(TRACK_SPEED);
     }
-    else if (ae == 2)
+    else if (e < 0)
     {
-        if (e < 0)
-        {
-            car_strafe_left(TRACK_SPEED);
-        }
-        else
-        {
-            car_strafe_right(TRACK_SPEED);
-        }
-    }
-    else if (ae == 1)
-    {
-        if (e < 0)
-        {
-            car_diag_fl(TRACK_SPEED);
-        }
-        else
-        {
-            car_diag_fr(TRACK_SPEED);
-        }
+        turn_dir = 0;                            /* 0 = 左，找线时沿用 */
+        car_turn_left(TRACK_SPIN_SPEED);
     }
     else
     {
-        car_forward(TRACK_SPEED);
+        turn_dir = 1;                            /* 1 = 右 */
+        car_turn_right(TRACK_SPIN_SPEED);
     }
 
     track_mute();
 }
 
-/* 丢线：先盲走一段 -> 原地找线 -> 左右来回扫 */
+/* 丢线：先直行盲走一段 -> 原地找线 -> 左右来回扫 */
 static void track_lost(void)
 {
     if (lost_ms < 60000)
@@ -185,11 +160,11 @@ static void track_lost(void)
     {
         if (turn_dir)
         {
-            car_spin_right(TRACK_SPIN_SPEED);
+            car_turn_right(TRACK_SPIN_SPEED);
         }
         else
         {
-            car_spin_left(TRACK_SPIN_SPEED);
+            car_turn_left(TRACK_SPIN_SPEED);
         }
         return;
     }
@@ -198,11 +173,11 @@ static void track_lost(void)
      * 不停车：停下就分不清是"丢线找线"还是"程序没跑"。 */
     if (((lost_ms - TRACK_SEARCH_MS) / TRACK_SWEEP_MS) & 1)
     {
-        car_spin_left(TRACK_SPIN_SPEED);
+        car_turn_left(TRACK_SPIN_SPEED);
     }
     else
     {
-        car_spin_right(TRACK_SPIN_SPEED);
+        car_turn_right(TRACK_SPIN_SPEED);
     }
 }
 

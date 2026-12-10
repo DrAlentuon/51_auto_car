@@ -208,3 +208,21 @@ void car_test_motor(u8 id, s8 speed, u16 ms)
     motor_set(id, 0);
     delay_ms(200);
 }
+/* 原地左转：左两轮反转，右两轮正转（车体逆时针）
+ * car_set_wheels(fl, fr, rl, rr) */
+void car_turn_left(u8 speed)
+{
+    s8 s = clamp_speed(speed);
+    car_set_wheels(-s, s, -s, s);
+    matrix_set_motion(MOV_SPIN_L);
+    buzzer_play(SONG_STOP);
+}
+
+/* 原地右转：右两轮反转，左两轮正转（车体顺时针） */
+void car_turn_right(u8 speed)
+{
+    s8 s = clamp_speed(speed);
+    car_set_wheels(s, -s, s, -s);
+    matrix_set_motion(MOV_SPIN_R);
+    buzzer_play(SONG_STOP);
+}
