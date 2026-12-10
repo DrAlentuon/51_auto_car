@@ -111,12 +111,12 @@ static s8 track_turn_of(s8 e)
 
     if (ae >= 4)
     {
-        return (s8)((e > 0) ? 100 : -100);
+        return (s8)((e > 0) ? TRACK_TURN_MAX : -TRACK_TURN_MAX);
     }
 
     t = (s16)e * TRACK_TURN_GAIN;
-    if (t >  100) t =  100;
-    if (t < -100) t = -100;
+    if (t >  TRACK_TURN_MAX) t =  TRACK_TURN_MAX;
+    if (t < -TRACK_TURN_MAX) t = -TRACK_TURN_MAX;
 
     return (s8)t;
 }
@@ -144,30 +144,36 @@ static void track_lost(void)
     }
 #endif
 
-    /* 3) 先沿最近一次转向的方向找（闭环赛道通常单向绕行） */
+    /* 3) 找线：一律"边走边转"，绝不原地转。
+     *
+     * ★ 麦轮的滚子是 45 度斜装的，原地打转时滚子必须横向滑，
+     *   这是所有动作里阻力最大的一个——电机只会堵转原地抖。
+     *   同样是这批电机，让它一边前进一边转，轮子是滚动的，
+     *   摩擦力小一个量级，就能真的走起来。
+     */
     if (lost_ms <= TRACK_SEARCH_MS)
     {
+        /* 先沿最近一次转向的方向找（闭环赛道通常单向绕行） */
         if (turn_dir)
         {
-            car_spin_right(TRACK_SEARCH_SPEED);
+            car_arc(TRACK_SEARCH_SPEED, TRACK_TURN_MAX);
         }
         else
         {
-            car_spin_left(TRACK_SEARCH_SPEED);
+            car_arc(TRACK_SEARCH_SPEED, -TRACK_TURN_MAX);
         }
         return;
     }
 
-    /* 4) 还没找到 -> 左右来回扫。
-     * 千万别在这里停车：一旦停下，车看起来就像死机了，
-     * 而且分不清是"丢线"还是"程序没跑"。一直动着才看得见状态。 */
+    /* 4) 还没找到 -> 左右来回扫，始终带前进分量。
+     * 千万别在这里停车：停下就分不清是"丢线找线"还是"程序没跑"。 */
     if (((lost_ms - TRACK_SEARCH_MS) / TRACK_SWEEP_MS) & 1)
     {
-        car_spin_left(TRACK_SEARCH_SPEED);
+        car_arc(TRACK_SEARCH_SPEED, -TRACK_TURN_MAX);
     }
     else
     {
-        car_spin_right(TRACK_SEARCH_SPEED);
+        car_arc(TRACK_SEARCH_SPEED, TRACK_TURN_MAX);
     }
 }
 

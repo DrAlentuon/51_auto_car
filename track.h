@@ -32,11 +32,12 @@
 #define LINE_LEVEL        1      /* 压黑线时读回的电平 */
 
 #define TRACK_PERIOD_MS   10     /* 控制周期，和 car_update 同拍 */
-#define TRACK_SPEED       75     /* 巡航速度 V。低于 45 时占空比不足，减速电机会原地抖动但不转 */
+#define TRACK_SPEED       100    /* 巡航速度 V —— 直接拉满。减速电机 + L9110S 压降 + USB 供电掉压，任何留白都会被吃掉 */
 
 #define TRACK_TURN_GAIN   12     /* 偏差 -> 差速转向量：|e|=1 时 turn=12 */
-#define TRACK_SPIN_SPEED  45     /* 丢线找线时的原地转速度 */
-#define TRACK_SEARCH_SPEED 45    /* 丢线后找线的转速（低于 30 可能推不动轮子） */
+#define TRACK_TURN_MAX    70     /* 转向量上限。必须 < TRACK_SPEED，否则内侧轮变 0 就被刹车刹死 */
+#define TRACK_SPIN_SPEED  45     /* 已不再使用（原地转对麦轮最费力） */
+#define TRACK_SEARCH_SPEED 100   /* 丢线后找线的速度，同样拉满 */
 
 #define TRACK_COAST_MS    40     /* 丢线后先直行盲走的时长 */
 #define TRACK_SEARCH_MS   300    /* 之后单向找线多久，再改成左右扫 */
@@ -60,7 +61,7 @@
  * ★ 自检时车会真的动（约 0.6 秒），第一次上电请把车垫起来或拿离地面。
  * 调通以后嫌慢就把 TRACK_SELFTEST 改成 0。 */
 #define TRACK_SELFTEST    1
-#define TRACK_TEST_SPEED  70     /* 自检时电机转速（太小会误判成电机不动） */
+#define TRACK_TEST_SPEED  100    /* 自检时电机转速，拉满 */
 
 #define ON_LINE(x)        ((u8)((x) == LINE_LEVEL))
 
