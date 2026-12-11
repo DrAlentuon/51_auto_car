@@ -72,7 +72,7 @@ void car_spin_left(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(s, -s, s, -s);
     matrix_set_motion(MOV_SPIN_L);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 /* 原地右转：左侧后退，右侧前进 */
@@ -81,7 +81,7 @@ void car_spin_right(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(-s, s, -s, s);
     matrix_set_motion(MOV_SPIN_R);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 /* 麦轮平移：向左 */
@@ -90,7 +90,7 @@ void car_strafe_left(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(-s, s, s, -s);
     matrix_set_motion(MOV_STRAFE_L);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 /* 麦轮平移：向右 */
@@ -99,7 +99,7 @@ void car_strafe_right(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(s, -s, -s, s);
     matrix_set_motion(MOV_STRAFE_R);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 /* 麦轮斜向蟹行：车头不转，整体斜着走
@@ -112,7 +112,7 @@ void car_diag_fl(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(0, s, s, 0);
     matrix_set_motion(MOV_STRAFE);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 void car_diag_fr(u8 speed)
@@ -120,7 +120,7 @@ void car_diag_fr(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(s, 0, 0, s);
     matrix_set_motion(MOV_STRAFE);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 void car_diag_bl(u8 speed)
@@ -128,7 +128,7 @@ void car_diag_bl(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(-s, 0, 0, -s);
     matrix_set_motion(MOV_STRAFE);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 void car_diag_br(u8 speed)
@@ -136,7 +136,7 @@ void car_diag_br(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(0, -s, -s, 0);
     matrix_set_motion(MOV_STRAFE);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 void car_stop(void)
@@ -168,6 +168,7 @@ void car_update(void)
     s8 t;
     s8 c;
 
+    matrix_poll();          /* 点阵：每 1ms 扫一行（放主循环，避免切碎蜂鸣器方波） */
     matrix_tick();          /* 字母显示到时间了就换成箭头/螃蟹 */
 
     now = timer_millis();
@@ -179,9 +180,10 @@ void car_update(void)
 
     buzzer_tick();          /* 蜂鸣器：跟着 10ms 节拍推进一步 */
 
+
     /* ---- 逐个放行电机 ----
-     * 刚上电时先只让 1 个轮子转，每 CAR_STAGGER_MS 再放行下一个。
-     * 4 个同时启动的峰值电流是单个的 4 倍，供电不足时会把 MCU 拉到复位。 */
+     * 刚上电先只让 1 个轮子转，每 CAR_STAGGER_MS 再放行下一个。
+     * 4 个同时启动的峰值电流是单个的 4 倍，供电不足会把 MCU 拉到复位。 */
     if (wheel_gate < 4)
     {
         gate_ms += 10;
@@ -191,13 +193,12 @@ void car_update(void)
             wheel_gate++;
         }
     }
-
     for (i = 0; i < 4; i++)
     {
         if (i >= wheel_gate)
         {
-            /* 还没放行的轮子保持刹车（不耗电），但目标速度不动，
-             * 放行后会直接朝原目标爬升 */
+            /* 还没放行的轮子保持刹车（不耗电），目标速度不动，
+             * 放行后直接朝原目标爬升 */
             current_speed[i] = 0;
             motor_set(i, 0);
             continue;
@@ -234,14 +235,13 @@ void car_test_motor(u8 id, s8 speed, u16 ms)
     motor_set(id, 0);
     delay_ms(200);
 }
-/* 原地左转：左两轮反转，右两轮正转（车体逆时针）
- * car_set_wheels(fl, fr, rl, rr) */
+/* 原地左转：左两轮反转，右两轮正转（车体逆时针） */
 void car_turn_left(u8 speed)
 {
     s8 s = clamp_speed(speed);
     car_set_wheels(-s, s, -s, s);
     matrix_set_motion(MOV_SPIN_L);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
 
 /* 原地右转：右两轮反转，左两轮正转（车体顺时针） */
@@ -250,17 +250,14 @@ void car_turn_right(u8 speed)
     s8 s = clamp_speed(speed);
     car_set_wheels(s, -s, s, -s);
     matrix_set_motion(MOV_SPIN_R);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }
-/* 前进 + 差速转向
- *
- *   l = speed + turn   左侧两轮
- *   r = speed - turn   右侧两轮
- *
- * turn 就是左右轮的转速差：差得越多转得越急。
- * |turn| > speed 时内侧轮自然变成反转，不需要额外判断，
- * 所以小角度修正和原地转是同一个公式。
- */
+
+/* 前进 + 差速转向（比例转向用）
+ *   l = speed + turn  左侧两轮
+ *   r = speed - turn  右侧两轮
+ * |turn| > speed 时内侧轮自然反转，等于原地转。
+ * car_set_wheels 不限幅，这里自己钳到 ±100。 */
 void car_drive(u8 speed, s8 turn)
 {
     s8  s;
@@ -279,5 +276,5 @@ void car_drive(u8 speed, s8 turn)
 
     car_set_wheels((s8)l, (s8)r, (s8)l, (s8)r);
     matrix_set_motion(MOV_FWD);
-    buzzer_play(SONG_STOP);
+    buzzer_play(SONG_FWD);
 }

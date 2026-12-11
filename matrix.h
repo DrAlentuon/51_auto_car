@@ -15,6 +15,7 @@
 
 void matrix_init(void);
 void matrix_scan(void);
+void matrix_poll(void);
 void matrix_tick(void);
 void matrix_set_motion(u8 m);
 void matrix_test(void);

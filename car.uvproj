@@ -372,7 +372,7 @@
           </Lx51>
         </Target51>
       </TargetOption>
-      <Groups>
+            <Groups>
         <Group>
           <GroupName>User</GroupName>
           <Files>
@@ -459,6 +459,7 @@
           </Files>
         </Group>
       </Groups>
+
     </Target>
   </Targets>
 

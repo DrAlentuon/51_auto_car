@@ -59,7 +59,7 @@
 #define W_FAR             3      /* 最外侧探头权重（左/右） */
 #define W_NEAR            1      /* 靠近中线探头权重（前左/前右） */
 
-#define TRACK_MUTE_BUZZER 1      /* 1 = 循迹时静音，不播提示音 */
+#define TRACK_MUTE_BUZZER 0      /* 0 = 循迹时放兰花草（上游 car.c 所有动作都播 SONG_FWD） */
 #define TRACK_LED_SHOW    1      /* 1 = P0.0~P0.3 实时镜像四路状态 */
 #define TRACK_LED_INVERT  0      /* 0 = 原样转发（灯亮 = 白色 = 不在线上） */
 

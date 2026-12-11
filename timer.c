@@ -23,7 +23,6 @@ void timer0_isr(void) interrupt 1
     TL0 = (u8)(T0_RELOAD & 0xFF);
 
     pwm_tick();
-    matrix_scan();
     g_ms++;
 }
 

@@ -11,6 +11,9 @@ static u8  cmd_len;
 static u16 last_rx_ms;
 static u8  cur_speed;
 
+/* 模式请求：由 bt_exec 置位，main 用 bt_mode_take() 取走并清零 */
+static u8  mode_req;
+
 static u8 to_upper(u8 c)
 {
     if (c >= 'a' && c <= 'z')
@@ -27,7 +30,7 @@ static u8 is_digit(u8 c)
 
 static void bt_help(void)
 {
-    uart_puts("\r\nF/B/L/R/S  Q/E strafe  V0-100  T1-T4  M screen  ? help\r\n");
+    uart_puts("\r\nF/B/L/R/S  Q/E strafe  V0-100  T1-T4  M screen  T track  ? help\r\n");
 }
 
 static void bt_exec(u8 *s, u8 n)
@@ -81,32 +84,40 @@ static void bt_exec(u8 *s, u8 n)
     switch (cmd)
     {
         case 'F':
+            mode_req = BT_MODE_BASIC;
             car_forward(has ? (u8)val : cur_speed);
             break;
 
         case 'B':
+            mode_req = BT_MODE_BASIC;
             car_backward(has ? (u8)val : cur_speed);
             break;
 
         case 'L':
-            car_spin_left(has ? (u8)val : cur_speed);
+            mode_req = BT_MODE_BASIC;
+            car_turn_left(has ? (u8)val : cur_speed);
             break;
 
         case 'R':
-            car_spin_right(has ? (u8)val : cur_speed);
+            mode_req = BT_MODE_BASIC;
+            car_turn_right(has ? (u8)val : cur_speed);
             break;
 
         case 'Q':
+            mode_req = BT_MODE_BASIC;
             car_strafe_left(has ? (u8)val : cur_speed);
             break;
 
         case 'E':
+            mode_req = BT_MODE_BASIC;
             car_strafe_right(has ? (u8)val : cur_speed);
             break;
 
         case 'S':
+            mode_req = BT_MODE_BASIC;
             car_stop();
             break;
+
 
         case 'V':
             if (has)
@@ -120,6 +131,10 @@ static void bt_exec(u8 *s, u8 n)
             {
                 car_test_motor((u8)(val - 1), 100, 800);
                 uart_clear_rx();          /* 丢弃测试期间收到的数据 */
+            }
+            else
+            {
+                mode_req = BT_MODE_TRACK; /* 单独一个 T = 进入循迹模式 */
             }
             break;
 
@@ -155,6 +170,17 @@ void bt_init(void)
     cmd_len = 0;
     cur_speed = DEFAULT_SPEED;
     last_rx_ms = 0;
+}
+
+/* main 每圈调用：取走模式请求并清零。0=无 1=进循迹 2=回基础 */
+u8 bt_mode_take(void)
+{
+    u8 v;
+
+    v = mode_req;
+    mode_req = 0;
+
+    return v;
 }
 
 /* 主循环调用：把串口字节拼成命令，支持 "F80#" 和单个 "F" 两种风格 */

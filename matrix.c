@@ -1,6 +1,7 @@
 #include "matrix.h"
 #include "config.h"
 #include "delay.h"
+#include "timer.h"
 
 /* ============================================================
  * 16x16 单色点阵屏（普中-7 板载接法）
@@ -285,6 +286,7 @@ static u8  scan_row;
 static u8  cur_motion;
 static u8  arrow_pending;
 static u16 anim_ms;
+static u16 last_scan;
 static u8  row_low = MATRIX_ROW_ACTIVE_LOW;   /* 运行时可改，诊断用 */
 static u8  col_low = MATRIX_COL_ACTIVE_LOW;
 
@@ -546,6 +548,21 @@ void matrix_tick(void)
     }
 
     matrix_load(p);
+}
+/* 主循环里调用：每 1ms 扫一行。
+ * 扫描不放中断里，避免长时间占用中断把蜂鸣器的方波切碎。
+ */
+void matrix_poll(void)
+{
+    u16 now;
+
+    now = timer_millis();
+    if ((u16)(now - last_scan) == 0)
+    {
+        return;
+    }
+    last_scan = now;
+    matrix_scan();
 }
 /* Timer0 每 1ms 调用一次：点亮一行，并走动画计时 */
 void matrix_scan(void)
