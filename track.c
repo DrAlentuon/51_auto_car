@@ -113,21 +113,28 @@ static void track_mute(void)
  * ---------------------------------------------------------- */
 static void track_apply(s8 e)
 {
+    s16 turn;
+
     if (e == 0)
     {
         car_forward(TRACK_SPEED);
-    }
-    else if (e < 0)
-    {
-        turn_dir = 0;                            /* 0 = 左，找线时沿用 */
-        car_turn_left(TRACK_SPIN_SPEED);
-    }
-    else
-    {
-        turn_dir = 1;                            /* 1 = 右 */
-        car_turn_right(TRACK_SPIN_SPEED);
+        track_mute();
+        return;
     }
 
+    /* 比例转向：偏差多大就转多大，不再非黑即白。
+     *   e = -1..-4 -> turn 为负 -> 左转（左轮慢、右轮快）
+     *   e = +1..+4 -> turn 为正 -> 右转（左轮快、右轮慢）
+     * |turn| 超过 TRACK_SPEED 时内侧轮自动反转，等于原地转，
+     * 所以小角度修正和急弯用的是同一个公式。 */
+    turn = (s16)e * (s16)TRACK_TURN_GAIN;
+
+    if (turn >  127) turn =  127;
+    if (turn < -127) turn = -127;
+
+    turn_dir = (u8)(e > 0);                      /* 找线时沿用 */
+
+    car_drive(TRACK_SPEED, (s8)turn);
     track_mute();
 }
 

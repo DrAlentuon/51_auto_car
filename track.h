@@ -34,7 +34,18 @@
 
 /* 和 demo.c 保持一致：DEMO_SPEED = 100, DEMO_TURN_SPEED = 80 */
 #define TRACK_SPEED       100    /* 前进 / 斜行 / 平移 */
-#define TRACK_SPIN_SPEED  80     /* 原地转（左右轮反向） */
+#define TRACK_SPIN_SPEED  80     /* 丢线找线用的纯原地转 */
+
+/* 比例增益：转向量 turn = error * TRACK_TURN_GAIN
+ *   error 只有 -4..+4 九档，gain=30 时 turn = ±30 / ±60 / ±90 / ±120
+ *   配合 TRACK_SPEED = 100，左右轮速度是：
+ *     |e|=1 -> 100 / 70     平缓弧线（小角度修）
+ *     |e|=2 -> 100 / 40
+ *     |e|=3 -> 100 / 10
+ *     |e|=4 -> 100 / -20    内侧轮反转，接近原地转
+ *   ★ 这是唯一要调的旋钮：还扭就调小（20），急弯切不进去就调大（40）。
+ *     不要再单独去改速度。 */
+#define TRACK_TURN_GAIN   30
 
 #define TRACK_COAST_MS    40     /* 丢线后先直行盲走的时长 */
 #define TRACK_SEARCH_MS   300    /* 之后单向找线多久，再改成左右扫 */

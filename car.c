@@ -252,3 +252,32 @@ void car_turn_right(u8 speed)
     matrix_set_motion(MOV_SPIN_R);
     buzzer_play(SONG_STOP);
 }
+/* 前进 + 差速转向
+ *
+ *   l = speed + turn   左侧两轮
+ *   r = speed - turn   右侧两轮
+ *
+ * turn 就是左右轮的转速差：差得越多转得越急。
+ * |turn| > speed 时内侧轮自然变成反转，不需要额外判断，
+ * 所以小角度修正和原地转是同一个公式。
+ */
+void car_drive(u8 speed, s8 turn)
+{
+    s8  s;
+    s16 l;
+    s16 r;
+
+    s = clamp_speed(speed);
+
+    l = (s16)s + (s16)turn;
+    r = (s16)s - (s16)turn;
+
+    if (l >  100) l =  100;
+    if (l < -100) l = -100;
+    if (r >  100) r =  100;
+    if (r < -100) r = -100;
+
+    car_set_wheels((s8)l, (s8)r, (s8)l, (s8)r);
+    matrix_set_motion(MOV_FWD);
+    buzzer_play(SONG_STOP);
+}
