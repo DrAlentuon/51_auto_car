@@ -14,6 +14,10 @@ static s8 current_speed[4];
 
 static u16 last_tick;
 
+/* 上电后逐个放行电机，避免 4 个减速电机同时启动把电源拉塌 */
+static u8  wheel_gate;
+static u16 gate_ms;
+
 void car_init(void)
 {
     u8 i;
@@ -175,8 +179,30 @@ void car_update(void)
 
     buzzer_tick();          /* 蜂鸣器：跟着 10ms 节拍推进一步 */
 
+    /* ---- 逐个放行电机 ----
+     * 刚上电时先只让 1 个轮子转，每 CAR_STAGGER_MS 再放行下一个。
+     * 4 个同时启动的峰值电流是单个的 4 倍，供电不足时会把 MCU 拉到复位。 */
+    if (wheel_gate < 4)
+    {
+        gate_ms += 10;
+        if (gate_ms >= CAR_STAGGER_MS)
+        {
+            gate_ms = 0;
+            wheel_gate++;
+        }
+    }
+
     for (i = 0; i < 4; i++)
     {
+        if (i >= wheel_gate)
+        {
+            /* 还没放行的轮子保持刹车（不耗电），但目标速度不动，
+             * 放行后会直接朝原目标爬升 */
+            current_speed[i] = 0;
+            motor_set(i, 0);
+            continue;
+        }
+
         t = target_speed[i];
         c = current_speed[i];
 
