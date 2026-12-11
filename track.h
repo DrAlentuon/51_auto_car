@@ -47,13 +47,14 @@
  *     不要再单独去改速度。 */
 #define TRACK_TURN_GAIN   30
 
-#define TRACK_COAST_MS    40     /* 丢线后先直行盲走的时长 */
-#define TRACK_SEARCH_MS   300    /* 之后单向找线多久，再改成左右扫 */
+#define TRACK_COAST_MS    40     /* S1 前进：先直行盲走，赌只是过标记线的缝隙 */
+#define TRACK_BACK_MS     300    /* S2 倒车：多半是冲过弯道，线在车后 */
+#define TRACK_SEARCH_MS   300    /* S3 单向原地找线（沿最后一次纠偏方向） */
+#define TRACK_SWEEP_MS    500    /* S4 左右来回扫，每个方向扫多久 */
 #ifndef TRACK_LOST_MS
 #define TRACK_LOST_MS     0      /* 0 = 永不放弃，一直找线（默认）
                                   * >0 = 找这么多毫秒还没线就停车 */
 #endif
-#define TRACK_SWEEP_MS    500    /* 来回扫线时每个方向转多久 */
 
 #define W_FAR             3      /* 最外侧探头权重（左/右） */
 #define W_NEAR            1      /* 靠近中线探头权重（前左/前右） */

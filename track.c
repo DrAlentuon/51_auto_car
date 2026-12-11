@@ -138,21 +138,30 @@ static void track_apply(s8 e)
     track_mute();
 }
 
-/* 丢线：先直行盲走一段 -> 原地找线 -> 左右来回扫 */
+/* ------------------------------------------------------------
+ * 丢线处理：S1 前进 -> S2 倒车 -> S3 单向找线 -> S4 左右扫
+ *
+ *   S1 前进  40ms   可能只是过标记线/十字时的那道缝隙
+ *   S2 倒车  300ms  大多是冲过了弯道，线在车后面
+ *   S3 找线  300ms  原地转，沿最后一次纠偏的方向
+ *   S4 左右扫        每 500ms 换一次方向，一直转下去
+ *
+ * TRACK_LOST_MS = 0 时不设超时，永远找下去（停下就分不清是丢线还是死机）。
+ * ---------------------------------------------------------- */
 static void track_lost(void)
 {
+    u16 t1;
+    u16 t2;
+    u16 t3;
+
     if (lost_ms < 60000)
     {
         lost_ms += TRACK_PERIOD_MS;
     }
 
-    /* 1) 可能只是过标记线的缝隙，先往前冲一小段 */
-    if (lost_ms <= TRACK_COAST_MS)
-    {
-        car_forward(TRACK_SPEED);
-        track_mute();
-        return;
-    }
+    t1 = TRACK_COAST_MS;                      /* S1 结束时刻 */
+    t2 = (u16)(t1 + TRACK_BACK_MS);           /* S2 结束时刻 */
+    t3 = (u16)(t2 + TRACK_SEARCH_MS);         /* S3 结束时刻 */
 
 #if TRACK_LOST_MS
     if (lost_ms > TRACK_LOST_MS)
@@ -162,8 +171,24 @@ static void track_lost(void)
     }
 #endif
 
-    /* 2) 先沿最近一次转向的方向原地找（闭环赛道通常单向绕行） */
-    if (lost_ms <= TRACK_SEARCH_MS)
+    /* ---- S1：前进 ---- */
+    if (lost_ms <= t1)
+    {
+        car_forward(TRACK_SPEED);
+        track_mute();
+        return;
+    }
+
+    /* ---- S2：倒车 ---- */
+    if (lost_ms <= t2)
+    {
+        car_backward(TRACK_SPEED);
+        track_mute();
+        return;
+    }
+
+    /* ---- S3：沿最后一次纠偏的方向原地找 ---- */
+    if (lost_ms <= t3)
     {
         if (turn_dir)
         {
@@ -176,9 +201,8 @@ static void track_lost(void)
         return;
     }
 
-    /* 3) 还没找到 -> 左右来回扫。
-     * 不停车：停下就分不清是"丢线找线"还是"程序没跑"。 */
-    if (((lost_ms - TRACK_SEARCH_MS) / TRACK_SWEEP_MS) & 1)
+    /* ---- S4：左右来回扫 ---- */
+    if (((lost_ms - t3) / TRACK_SWEEP_MS) & 1)
     {
         car_turn_left(TRACK_SPIN_SPEED);
     }
